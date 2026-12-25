@@ -12,10 +12,10 @@ html,body{height:100%}
 body{background:#0c1015;color:#fff;font-family:"Avenir Next",system-ui,sans-serif;padding:14px;gap:12px;
  display:grid;grid-template:200px 1fr auto/minmax(0,1fr) minmax(0,2fr) minmax(0,1fr)}
 .c{background:#1a212b;border-radius:24px;padding:16px;display:flex;flex-direction:column;min-height:0}
-header{grid-column:span 2;justify-content:center;background:linear-gradient(135deg,#2b3a67,#1a212b)}
+header{justify-content:center;background:linear-gradient(135deg,#2b3a67,#1a212b)}
 #tiempo{background:linear-gradient(135deg,#1f6f8b,#1a3447)}
-#hora{font-size:120px;font-weight:200;line-height:1;font-variant-numeric:tabular-nums}
-#fecha{font-size:28px;text-transform:capitalize}
+#hora{font-size:82px;font-weight:200;line-height:1;font-variant-numeric:tabular-nums}
+#fecha{font-size:19px;text-transform:capitalize}
 .lugar,h2{font-size:14px;font-weight:600;color:#c3d0dc}
 h2{text-transform:capitalize;margin-bottom:8px}
 #ahora{font-size:54px;font-weight:300;line-height:1.2}
@@ -36,7 +36,13 @@ td{height:28px;border-radius:50%}
 #eje span{flex:1;font-size:11px;color:#8796a8;text-align:center}
 #franjas i{flex:1;height:14px;border-radius:4px}
 #ley{display:flex;justify-content:space-between;font-size:13px;margin-top:8px}
-#aire{font-size:26px;font-weight:600;border-radius:16px;padding:10px;text-align:center;background:#2a3441;margin-bottom:14px}
+#aire{font-size:26px;font-weight:600;border-radius:16px;padding:10px;text-align:center;background:#2a3441;margin-bottom:6px}
+#escala{position:relative;height:8px;border-radius:4px;background:linear-gradient(90deg,#2f8f5b 40%,#b8860b 40% 60%,#c0453f 60%)}
+#escala i{position:absolute;top:-3px;width:4px;height:14px;background:#fff;border-radius:2px}
+#consejo{font-size:13px;margin:6px 0}
+#gases{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:10px}
+#gases div{background:#2a3441;border-radius:10px;border-left:5px solid;padding:3px 8px;font-size:12px}
+#gases b{display:block;font-size:17px}
 #polen{display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start;overflow:hidden}
 #polen span{font-size:14px;padding:5px 10px;border-radius:99px;color:#0c1015;font-weight:600}
 #polen small{width:100%;color:#8796a8}
@@ -46,11 +52,11 @@ footer{grid-column:1/-1;font-size:11px;color:#8796a8;text-align:center}
 </head>
 <body>
 <header class="c"><div id="hora"></div><div id="fecha"></div></header>
-<div id="tiempo" class="c"><div class="lugar">📍 Barcelona</div><div id="ahora">…</div><div id="dias"></div></div>
+<div id="tiempo" class="c" style="grid-column:span 2"><div class="lugar">📍 Barcelona</div><div style="display:flex;justify-content:space-between;align-items:center"><div id="ahora">…</div><div id="extra" style="font-size:15px;text-align:right"></div></div><div id="dias"></div></div>
 <section class="c"><h2 id="mes"></h2><table id="cal"></table><p id="prox"></p></section>
 <section class="c"><h2>⚡ Luz ahora</h2><div id="precio">…</div><p id="mejor"></p>
 <div id="barras"></div><div id="franjas"></div><div id="eje"></div><div id="ley"><span>Barras: precio · Franja: tarifa</span><span><b style="color:#6fcf97">● barata</b> <b style="color:#f4c95d">● media</b> <b style="color:#eb6f6f">● cara</b></span></div></section>
-<section class="c"><h2>🍃 Calidad del aire</h2><div id="aire">…</div><h2>🌼 Polen y esporas</h2><div id="polen">…</div></section>
+<section class="c"><h2>🍃 Calidad del aire</h2><div id="aire">…</div><div id="escala"></div><div id="consejo"></div><div id="gases"></div><h2>🌼 Polen y esporas</h2><div id="polen">…</div></section>
 <footer>Luz: Red Eléctrica · Tiempo y aire: Open-Meteo (CAMS) · <a style="color:inherit" href="https://aerobiologia.cat/pia/es/forecast/barcelona">Polen: Punt d'Informació Aerobiològica</a> (CC BY-NC-SA 4.0)</footer>
 <script>
 const $=id=>document.getElementById(id), p2=n=>String(n).padStart(2,"0");
@@ -119,17 +125,22 @@ function pintaLuz(){
 const cielo=c=>c===0?"☀️":c<3?"🌤️":c===3?"☁️":c<50?"🌫️":c<70?"🌧️":c<80?"❄️":c<85?"🌦️":c<90?"❄️":"⛈️";
 async function tiempo(){
   try{
-    const r=await fetch("https://api.open-meteo.com/v1/forecast?latitude=41.39&longitude=2.17&current_weather=true&daily=weathercode,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Europe%2FMadrid&forecast_days=4");
+    const r=await fetch("https://api.open-meteo.com/v1/forecast?latitude=41.39&longitude=2.17&current=temperature_2m,weather_code,apparent_temperature,relative_humidity_2m,wind_speed_10m&daily=weathercode,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Europe%2FMadrid&forecast_days=6");
     const j=await r.json(), d=j.daily;
-    $("ahora").textContent=cielo(j.current_weather.weathercode)+" "+Math.round(j.current_weather.temperature)+"°";
+    $("ahora").textContent=cielo(j.current.weather_code)+" "+Math.round(j.current.temperature_2m)+"°";
+    $("extra").innerHTML="Sensación "+Math.round(j.current.apparent_temperature)+"°<br>Humedad "+j.current.relative_humidity_2m+"%<br>Viento "+Math.round(j.current.wind_speed_10m)+" km/h";
     $("dias").innerHTML=d.time.map((f,i)=>"<div>"+(i?new Date(f+"T12:00").toLocaleDateString("es-ES",{weekday:"short"}):"Hoy")+"<br>"+cielo(d.weathercode[i])+"<br>"+Math.round(d.temperature_2m_max[i])+"° / "+Math.round(d.temperature_2m_min[i])+"°<br>💧"+d.precipitation_probability_max[i]+"%</div>").join("");
   }catch(e){ if(!$("dias").innerHTML)$("ahora").textContent="Sin datos del tiempo"; }
 }
 
 async function aire(){
   try{
-    const r=await fetch("https://air-quality-api.open-meteo.com/v1/air-quality?latitude=41.39&longitude=2.17&current=european_aqi");
-    const v=Math.round((await r.json()).current.european_aqi);
+    const r=await fetch("https://air-quality-api.open-meteo.com/v1/air-quality?latitude=41.39&longitude=2.17&current=european_aqi,pm2_5,pm10,nitrogen_dioxide,ozone,european_aqi_pm2_5,european_aqi_pm10,european_aqi_nitrogen_dioxide,european_aqi_ozone");
+    const c=(await r.json()).current, v=Math.round(c.european_aqi);
+    const tono=x=>x<=40?"#2f8f5b":x<=60?"#b8860b":"#c0453f";
+    $("escala").innerHTML="<i style='left:"+Math.min(v,98)+"%'></i>";
+    $("consejo").textContent=v<=40?"Buen momento para ventilar.":v<=60?"Ventila con moderación.":"Mejor limitar el ejercicio al aire libre.";
+    $("gases").innerHTML=[["PM2,5","pm2_5"],["PM10","pm10"],["NO₂","nitrogen_dioxide"],["Ozono","ozone"]].map(g=>"<div style='border-color:"+tono(c["european_aqi_"+g[1]])+"'>"+g[0]+"<b>"+Math.round(c[g[1]])+" <small>µg/m³</small></b></div>").join("");
     const n=v<=20?"buena":v<=40?"razonable":v<=60?"moderada":v<=80?"mala":v<=100?"muy mala":"pésima";
     $("aire").textContent=n[0].toUpperCase()+n.slice(1)+" · "+v;
     $("aire").style.background=v<=40?"#2f8f5b":v<=60?"#b8860b":"#c0453f";
