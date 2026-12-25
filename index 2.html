@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<title>Panel comedor</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:#13212b;color:#f1ede4;font-family:"Avenir Next",system-ui,sans-serif;padding:24px;
+  display:grid;grid-template:auto 1fr auto auto/1fr 1fr;gap:20px 32px}
+#hora{font-size:104px;font-weight:200;line-height:1;font-variant-numeric:tabular-nums}
+#fecha{font-size:24px}
+#tiempo{text-align:right}
+#ahora{font-size:56px;font-weight:300}
+#dias{display:flex;justify-content:flex-end;gap:20px;font-size:16px}
+h2{font-size:20px;font-weight:600;margin-bottom:10px;text-transform:capitalize}
+table{width:100%;border-collapse:collapse;text-align:center;font-size:19px}
+th{font-weight:500;color:#9fb4c0;font-size:15px}
+td{height:40px;border-radius:8px}
+.finde{color:#9fb4c0}
+.fiesta{background:#b8405e;color:#fff;font-weight:700}
+.hoy{box-shadow:inset 0 0 0 3px #f4c95d}
+#prox{margin-top:12px;font-size:17px}
+#precio{font-size:52px;font-weight:300}
+#mejor{font-size:17px;margin-bottom:12px}
+#barras{display:flex;align-items:flex-end;gap:3px;height:190px}
+#barras i{flex:1;border-radius:3px 3px 0 0;opacity:.6}
+#barras i.act{opacity:1;box-shadow:0 0 0 2px #fff}
+#eje{display:flex;justify-content:space-between;font-size:13px;color:#9fb4c0}
+footer{grid-column:1/-1;font-size:12px;color:#9fb4c0}
+@media(orientation:portrait){html{overflow:hidden}body{width:100vh;height:100vw;transform-origin:0 0;transform:rotate(90deg) translateY(-100%)}}
+</style>
+</head>
+<body>
+<header><div id="hora"></div><div id="fecha"></div></header>
+<div id="tiempo"><div style="font-size:22px">📍 Barcelona</div><div id="ahora">Cargando…</div><div id="aire" style="font-size:18px"></div><div id="dias"></div></div>
+<section><h2 id="mes"></h2><table id="cal"></table><p id="prox"></p></section>
+<section><h2>Precio de la luz (PVPC)</h2><div id="precio">Cargando…</div><p id="mejor"></p>
+<div id="barras"></div><div id="eje"><span>0 h</span><span>6 h</span><span>12 h</span><span>18 h</span><span>23 h</span></div></section>
+<div id="polen" style="grid-column:1/-1;font-size:17px">Polen: cargando…</div>
+<footer><a style="color:inherit" href="https://aerobiologia.cat/pia/es/forecast/barcelona">Polen: Punt d'Informació Aerobiològica</a> (CC BY-NC-SA 4.0). Luz: Red Eléctrica. Tiempo y calidad del aire: Open-Meteo (datos CAMS).</footer>
+<script>
+const $=id=>document.getElementById(id), p2=n=>String(n).padStart(2,"0");
+const iso=d=>d.getFullYear()+"-"+p2(d.getMonth()+1)+"-"+p2(d.getDate());
+
+// Festivos de Barcelona ciudad. Añadir 2028 cuando se publique.
+const F={"2026-12-25":"Navidad","2026-12-26":"Sant Esteve",
+"2027-01-01":"Año Nuevo","2027-01-06":"Reyes","2027-03-26":"Viernes Santo","2027-03-29":"Lunes de Pascua",
+"2027-05-01":"Fiesta del Trabajo","2027-05-17":"Segunda Pascua","2027-06-24":"Sant Joan",
+"2027-09-11":"Diada","2027-09-24":"La Mercè","2027-10-12":"Fiesta Nacional","2027-11-01":"Todos los Santos",
+"2027-12-06":"Constitución","2027-12-08":"Inmaculada","2027-12-25":"Navidad"};
+
+function calendario(){
+  const h=new Date(), y=h.getFullYear(), m=h.getMonth();
+  $("mes").textContent=h.toLocaleDateString("es-ES",{month:"long"})+" "+y;
+  let t="<tr>"+["L","M","X","J","V","S","D"].map(d=>"<th>"+d+"</th>").join("")+"</tr><tr>";
+  const ini=(new Date(y,m,1).getDay()+6)%7, fin=new Date(y,m+1,0).getDate();
+  t+="<td></td>".repeat(ini);
+  for(let d=1;d<=fin;d++){
+    const col=(ini+d-1)%7, c=[];
+    if(col>4)c.push("finde");
+    if(F[iso(new Date(y,m,d))])c.push("fiesta");
+    if(d===h.getDate())c.push("hoy");
+    t+="<td class='"+c.join(" ")+"'>"+d+"</td>"+(col===6?"</tr><tr>":"");
+  }
+  $("cal").innerHTML=t+"</tr>";
+  const k=Object.keys(F).find(k=>k>=iso(h));
+  $("prox").textContent=k?(k===iso(h)?"Hoy es festivo: ":"Próximo festivo: "+new Date(k+"T12:00").toLocaleDateString("es-ES",{weekday:"long",day:"numeric",month:"long"})+", ")+F[k]:"Falta añadir los festivos del año que viene.";
+}
+
+let precios=[], diaPrecios="";
+async function luz(){
+  const hoy=iso(new Date());
+  try{
+    const r=await fetch("https://api.esios.ree.es/archives/70/download_json?locale=es&date="+hoy);
+    const j=await r.json();
+    precios=j.PVPC.map(x=>parseFloat(x.PCB.replace(",","."))/1000);
+    diaPrecios=hoy; pintaLuz();
+  }catch(e){ if(diaPrecios!==hoy){$("precio").textContent="Sin datos";$("mejor").textContent="Se volverá a intentar.";$("barras").innerHTML="";} }
+}
+function pintaLuz(){
+  if(diaPrecios!==iso(new Date()))return;
+  const h=new Date().getHours(), min=Math.min(...precios), max=Math.max(...precios);
+  const orden=[...precios].sort((a,b)=>a-b), t=Math.floor(orden.length/3);
+  const color=v=>v<=orden[t]?"#6fcf97":v>=orden[2*t]?"#eb6f6f":"#f4c95d";
+  $("precio").textContent=precios[h].toFixed(3).replace(".",",")+" €/kWh";
+  $("precio").style.color=color(precios[h]);
+  const b=precios.indexOf(min);
+  $("mejor").textContent="Hora más barata de hoy: de "+b+" a "+(b+1)+" h ("+min.toFixed(3).replace(".",",")+" €)";
+  $("barras").innerHTML=precios.map((v,i)=>"<i class='"+(i===h?"act":"")+"' style='height:"+Math.max(4,v/max*100)+"%;background:"+color(v)+"'></i>").join("");
+}
+
+const cielo=c=>c===0?"☀️":c<3?"🌤️":c===3?"☁️":c<50?"🌫️":c<70?"🌧️":c<80?"❄️":c<85?"🌦️":c<90?"❄️":"⛈️";
+async function tiempo(){
+  try{
+    const r=await fetch("https://api.open-meteo.com/v1/forecast?latitude=41.39&longitude=2.17&current_weather=true&daily=weathercode,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Europe%2FMadrid&forecast_days=4");
+    const j=await r.json(), d=j.daily;
+    $("ahora").textContent=cielo(j.current_weather.weathercode)+" "+Math.round(j.current_weather.temperature)+"°";
+    $("dias").innerHTML=d.time.map((f,i)=>"<div>"+(i?new Date(f+"T12:00").toLocaleDateString("es-ES",{weekday:"short"}):"Hoy")+"<br>"+cielo(d.weathercode[i])+"<br>"+Math.round(d.temperature_2m_max[i])+"° / "+Math.round(d.temperature_2m_min[i])+"°<br>💧"+d.precipitation_probability_max[i]+"%</div>").join("");
+  }catch(e){ if(!$("dias").innerHTML)$("ahora").textContent="Sin datos del tiempo"; }
+}
+
+async function aire(){
+  try{
+    const r=await fetch("https://air-quality-api.open-meteo.com/v1/air-quality?latitude=41.39&longitude=2.17&current=european_aqi");
+    const v=Math.round((await r.json()).current.european_aqi);
+    const n=v<=20?"buena":v<=40?"razonable":v<=60?"moderada":v<=80?"mala":v<=100?"muy mala":"pésima";
+    $("aire").textContent="Aire: "+n+" (índice "+v+")";
+  }catch(e){$("aire").textContent="Aire: sin datos";}
+}
+
+const NOMBRES={Urticaceae:"Parietaria",Gramineae:"Gramíneas",Olea:"Olivo",Corylus:"Avellano",Amaranthaceae:"Cenizos",Cupressaceae:"Cipreses",Compositae:"Compuestas",Cruciferae:"Crucíferas",Fraxinus:"Fresno",Mercurialis:"Mercurial",Palmae:"Palmeras",Platanus:"Plátano"};
+function leePolen(xml){
+  const doc=new DOMParser().parseFromString(xml,"text/xml");
+  const v=[...doc.getElementsByTagName("*")].filter(e=>!e.children.length).map(e=>e.textContent.trim()).filter(Boolean);
+  const ini=v.findIndex(x=>x.includes("/terms"))+1, n=v.indexOf("0",ini)-ini;
+  const f=v.findIndex(x=>/^\d{4}-\d\d-\d\d$/.test(x));
+  if(!ini||n<1||f<0||v.length<f+2+2*n)throw new Error("formato");
+  const lista=v.slice(ini,ini+n).map((t,i)=>({t:NOMBRES[t.split(" ")[0]]||t,n:+v[f+2+i],p:v[f+2+n+i]}));
+  return {lista,desde:v[f],hasta:v[f+1]};
+}
+async function polen(){
+  for(const url of ["polen.xml","https://aerobiologia.cat/api/v0/forecast/barcelona/es/xml"]){
+    try{
+      const r=await fetch(url,{cache:"no-store"}); if(!r.ok)continue;
+      const d=leePolen(await r.text()), dia=x=>x.slice(8)+"/"+x.slice(5,7);
+      const txt=d.lista.filter(x=>x.n>0||x.p==="A"||x.p==="!").sort((a,b)=>b.n-a.n)
+        .map(x=>x.t+" "+["nulo","bajo","medio","alto","máximo"][x.n]+({A:" ↑",D:" ↓","!":" ⚠️"}[x.p]||""));
+      $("polen").textContent="Polen y esporas ("+dia(d.desde)+" a "+dia(d.hasta)+"): "+(txt.join(", ")||"nulo");
+      return;
+    }catch(e){}
+  }
+  $("polen").textContent="Polen: sin datos";
+}
+
+let ultimo="";
+function reloj(){
+  const d=new Date();
+  $("hora").textContent=p2(d.getHours())+":"+p2(d.getMinutes());
+  $("fecha").textContent=d.toLocaleDateString("es-ES",{weekday:"long",day:"numeric",month:"long"});
+  const marca=iso(d)+d.getHours();
+  if(marca!==ultimo){ultimo=marca;calendario();luz();pintaLuz();}
+}
+reloj();tiempo();aire();
+setInterval(aire,30*60*1000);
+polen();setInterval(polen,6*60*60*1000);
+setInterval(reloj,5000);
+setInterval(tiempo,30*60*1000);
+setInterval(luz,30*60*1000);
+</script>
+</body>
+</html>
