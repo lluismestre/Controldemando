@@ -10,7 +10,7 @@
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%}
 body{background:#0c1015;color:#fff;font-family:"Avenir Next",system-ui,sans-serif;padding:14px;gap:12px;
- display:grid;grid-template:200px 1fr auto/repeat(3,minmax(0,1fr))}
+ display:grid;grid-template:200px 1fr auto/minmax(0,1fr) minmax(0,2fr) minmax(0,1fr)}
 .c{background:#1a212b;border-radius:24px;padding:16px;display:flex;flex-direction:column;min-height:0}
 header{grid-column:span 2;justify-content:center;background:linear-gradient(135deg,#2b3a67,#1a212b)}
 #tiempo{background:linear-gradient(135deg,#1f6f8b,#1a3447)}
@@ -20,19 +20,22 @@ header{grid-column:span 2;justify-content:center;background:linear-gradient(135d
 h2{text-transform:capitalize;margin-bottom:8px}
 #ahora{font-size:54px;font-weight:300;line-height:1.2}
 #dias{display:flex;justify-content:space-between;text-align:center;font-size:13px;margin-top:auto}
-table{width:100%;border-collapse:collapse;text-align:center;font-size:17px}
+table{width:100%;border-collapse:collapse;text-align:center;font-size:13px}
 th{font-size:12px;color:#8796a8}
-td{height:38px;border-radius:50%}
+td{height:28px;border-radius:50%}
 .finde{color:#8796a8}
 .fiesta{background:#e5577a;color:#fff;font-weight:700}
 .hoy{background:#fff;color:#0c1015;font-weight:700}
 #prox{margin-top:auto;font-size:14px}
-#precio{font-size:44px;font-weight:600;white-space:nowrap}
+#precio{font-size:56px;font-weight:600;white-space:nowrap}
 #mejor{font-size:14px}
 #barras{flex:1;display:flex;align-items:flex-end;gap:3px;margin-top:12px}
 #barras i{flex:1;border-radius:6px;opacity:.45}
 #barras i.act{opacity:1;box-shadow:0 0 0 2px #fff}
-#eje{display:flex;justify-content:space-between;font-size:11px;color:#8796a8;margin-top:4px}
+#eje,#franjas{display:flex;gap:3px;margin-top:4px}
+#eje span{flex:1;font-size:11px;color:#8796a8;text-align:center}
+#franjas i{flex:1;height:14px;border-radius:4px}
+#ley{display:flex;justify-content:space-between;font-size:13px;margin-top:8px}
 #aire{font-size:26px;font-weight:600;border-radius:16px;padding:10px;text-align:center;background:#2a3441;margin-bottom:14px}
 #polen{display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start;overflow:hidden}
 #polen span{font-size:14px;padding:5px 10px;border-radius:99px;color:#0c1015;font-weight:600}
@@ -46,7 +49,7 @@ footer{grid-column:1/-1;font-size:11px;color:#8796a8;text-align:center}
 <div id="tiempo" class="c"><div class="lugar">📍 Barcelona</div><div id="ahora">…</div><div id="dias"></div></div>
 <section class="c"><h2 id="mes"></h2><table id="cal"></table><p id="prox"></p></section>
 <section class="c"><h2>⚡ Luz ahora</h2><div id="precio">…</div><p id="mejor"></p>
-<div id="barras"></div><div id="eje"><span>0 h</span><span>6 h</span><span>12 h</span><span>18 h</span><span>23 h</span></div></section>
+<div id="barras"></div><div id="franjas"></div><div id="eje"></div><div id="ley"><span style="color:#6fcf97">● Valle (barata)</span><span style="color:#f4c95d">● Llano</span><span style="color:#eb6f6f">● Punta (cara)</span></div></section>
 <section class="c"><h2>🍃 Calidad del aire</h2><div id="aire">…</div><h2>🌼 Polen y esporas</h2><div id="polen">…</div></section>
 <footer>Luz: Red Eléctrica · Tiempo y aire: Open-Meteo (CAMS) · <a style="color:inherit" href="https://aerobiologia.cat/pia/es/forecast/barcelona">Polen: Punt d'Informació Aerobiològica</a> (CC BY-NC-SA 4.0)</footer>
 <script>
@@ -86,18 +89,29 @@ async function luz(){
     const j=await r.json();
     precios=j.PVPC.map(x=>parseFloat(x.PCB.replace(",","."))/1000);
     diaPrecios=hoy; pintaLuz();
-  }catch(e){ if(diaPrecios!==hoy){$("precio").textContent="Sin datos";$("mejor").textContent="Se volverá a intentar.";$("barras").innerHTML="";} }
+  }catch(e){ if(diaPrecios!==hoy){$("precio").textContent="Sin datos";$("mejor").textContent="Ahora en hora "+NOM[periodo(h)]+". Se volverá a intentar.";$("barras").innerHTML="";} }
+}
+// Peaje 2.0TD: fines de semana y festivos nacionales de fecha fija son valle todo el día
+const FIJOS=["01-01","01-06","05-01","08-15","10-12","11-01","12-06","12-08","12-25"];
+const COL=["#6fcf97","#f4c95d","#eb6f6f"], NOM=["valle","llano","punta"];
+function periodo(h){
+  const d=new Date();
+  if(d.getDay()%6===0||FIJOS.includes(iso(d).slice(5))||h<8)return 0;
+  return (h>=10&&h<14)||(h>=18&&h<22)?2:1;
+}
+function franjas(){
+  const h=new Date().getHours(), horas=[...Array(24).keys()];
+  $("franjas").innerHTML=horas.map(i=>"<i style='background:"+COL[periodo(i)]+(i===h?";box-shadow:0 0 0 2px #fff":"")+"'></i>").join("");
+  $("eje").innerHTML=horas.map(i=>"<span>"+(i%3?"":i)+"</span>").join("");
 }
 function pintaLuz(){
   if(diaPrecios!==iso(new Date()))return;
   const h=new Date().getHours(), min=Math.min(...precios), max=Math.max(...precios);
-  const orden=[...precios].sort((a,b)=>a-b), t=Math.floor(orden.length/3);
-  const color=v=>v<=orden[t]?"#6fcf97":v>=orden[2*t]?"#eb6f6f":"#f4c95d";
-  $("precio").textContent=precios[h].toFixed(3).replace(".",",")+" €/kWh";
-  $("precio").style.color=color(precios[h]);
+    $("precio").textContent=precios[h].toFixed(3).replace(".",",")+" €/kWh";
+  $("precio").style.color=COL[periodo(h)];
   const b=precios.indexOf(min);
-  $("mejor").textContent="Hora más barata de hoy: de "+b+" a "+(b+1)+" h ("+min.toFixed(3).replace(".",",")+" €)";
-  $("barras").innerHTML=precios.map((v,i)=>"<i class='"+(i===h?"act":"")+"' style='height:"+Math.max(4,v/max*100)+"%;background:"+color(v)+"'></i>").join("");
+  $("mejor").textContent="Ahora en hora "+NOM[periodo(h)]+". Hora más barata de hoy: de "+b+" a "+(b+1)+" h ("+min.toFixed(3).replace(".",",")+" €)";
+  $("barras").innerHTML=precios.map((v,i)=>"<i class='"+(i===h?"act":"")+"' style='height:"+Math.max(4,v/max*100)+"%;background:"+COL[periodo(i)]+"'></i>").join("");
 }
 
 const cielo=c=>c===0?"☀️":c<3?"🌤️":c===3?"☁️":c<50?"🌫️":c<70?"🌧️":c<80?"❄️":c<85?"🌦️":c<90?"❄️":"⛈️";
@@ -151,7 +165,7 @@ function reloj(){
   $("hora").textContent=p2(d.getHours())+":"+p2(d.getMinutes());
   $("fecha").textContent=d.toLocaleDateString("es-ES",{weekday:"long",day:"numeric",month:"long"});
   const marca=iso(d)+d.getHours();
-  if(marca!==ultimo){ultimo=marca;calendario();luz();pintaLuz();}
+  if(marca!==ultimo){ultimo=marca;calendario();franjas();luz();pintaLuz();}
 }
 reloj();tiempo();aire();
 setInterval(aire,30*60*1000);
