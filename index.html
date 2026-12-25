@@ -49,7 +49,7 @@ footer{grid-column:1/-1;font-size:11px;color:#8796a8;text-align:center}
 <div id="tiempo" class="c"><div class="lugar">📍 Barcelona</div><div id="ahora">…</div><div id="dias"></div></div>
 <section class="c"><h2 id="mes"></h2><table id="cal"></table><p id="prox"></p></section>
 <section class="c"><h2>⚡ Luz ahora</h2><div id="precio">…</div><p id="mejor"></p>
-<div id="barras"></div><div id="franjas"></div><div id="eje"></div><div id="ley"><span style="color:#6fcf97">● Valle (barata)</span><span style="color:#f4c95d">● Llano</span><span style="color:#eb6f6f">● Punta (cara)</span></div></section>
+<div id="barras"></div><div id="franjas"></div><div id="eje"></div><div id="ley"><span>Barras: precio · Franja: tarifa</span><span><b style="color:#6fcf97">● barata</b> <b style="color:#f4c95d">● media</b> <b style="color:#eb6f6f">● cara</b></span></div></section>
 <section class="c"><h2>🍃 Calidad del aire</h2><div id="aire">…</div><h2>🌼 Polen y esporas</h2><div id="polen">…</div></section>
 <footer>Luz: Red Eléctrica · Tiempo y aire: Open-Meteo (CAMS) · <a style="color:inherit" href="https://aerobiologia.cat/pia/es/forecast/barcelona">Polen: Punt d'Informació Aerobiològica</a> (CC BY-NC-SA 4.0)</footer>
 <script>
@@ -105,13 +105,15 @@ function franjas(){
   $("eje").innerHTML=horas.map(i=>"<span>"+(i%3?"":i)+"</span>").join("");
 }
 function pintaLuz(){
+  const orden=[...precios].sort((a,b)=>a-b);
+  const color=v=>v<=orden[7]?"#6fcf97":v>=orden[16]?"#eb6f6f":"#f4c95d";
   if(diaPrecios!==iso(new Date()))return;
   const h=new Date().getHours(), min=Math.min(...precios), max=Math.max(...precios);
     $("precio").textContent=precios[h].toFixed(3).replace(".",",")+" €/kWh";
-  $("precio").style.color=COL[periodo(h)];
+  $("precio").style.color=color(precios[h]);
   const b=precios.indexOf(min);
   $("mejor").textContent="Ahora en hora "+NOM[periodo(h)]+". Hora más barata de hoy: de "+b+" a "+(b+1)+" h ("+min.toFixed(3).replace(".",",")+" €)";
-  $("barras").innerHTML=precios.map((v,i)=>"<i class='"+(i===h?"act":"")+"' style='height:"+Math.max(4,v/max*100)+"%;background:"+COL[periodo(i)]+"'></i>").join("");
+  $("barras").innerHTML=precios.map((v,i)=>"<i class='"+(i===h?"act":"")+"' style='height:"+Math.max(4,v/max*100)+"%;background:"+color(v)+"'></i>").join("");
 }
 
 const cielo=c=>c===0?"☀️":c<3?"🌤️":c===3?"☁️":c<50?"🌫️":c<70?"🌧️":c<80?"❄️":c<85?"🌦️":c<90?"❄️":"⛈️";
